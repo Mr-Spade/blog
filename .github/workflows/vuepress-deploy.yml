@@ -42,6 +42,7 @@ jobs:
             exit 1
           fi
           cd "$BUILD_DIR"
+          touch .nojekyll
           git init -b "$TARGET_BRANCH"
           git config user.name "${GITHUB_ACTOR}"
           git config user.email "${GITHUB_ACTOR}@users.noreply.github.com"
