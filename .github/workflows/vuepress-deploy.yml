@@ -1,17 +1,50 @@
 name: Build and Deploy
-on: [push]
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     steps:
-    - name: Checkout
-      uses: actions/checkout@master
+      - name: Checkout
+        uses: actions/checkout@v7
 
-    - name: vuepress-deploy
-      uses: jenkey2011/vuepress-deploy@master
-      env:
-        ACCESS_TOKEN: ${{ secrets.ACCESS_TOKEN }}
-        TARGET_REPO: Mr-Spade/Mr-Spade.github.io
-        TARGET_BRANCH: main
-        BUILD_SCRIPT: yarn && yarn docs:build
-        BUILD_DIR: docs/.vuepress/dist/
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: |
+          if ! command -v yarn >/dev/null 2>&1; then
+            npm install -g yarn@1
+          fi
+          yarn install
+
+      - name: Build site
+        env:
+          NODE_OPTIONS: --openssl-legacy-provider
+        run: yarn docs:build
+
+      - name: Deploy to Mr-Spade.github.io
+        env:
+          ACCESS_TOKEN: ${{ secrets.ACCESS_TOKEN }}
+          TARGET_REPO: Mr-Spade/Mr-Spade.github.io
+          TARGET_BRANCH: main
+          BUILD_DIR: docs/.vuepress/dist
+        run: |
+          if [ -z "$ACCESS_TOKEN" ]; then
+            echo "ACCESS_TOKEN secret is empty" >&2
+            exit 1
+          fi
+          cd "$BUILD_DIR"
+          git init -b "$TARGET_BRANCH"
+          git config user.name "${GITHUB_ACTOR}"
+          git config user.email "${GITHUB_ACTOR}@users.noreply.github.com"
+          git add -A
+          git commit -m "Auto deploy from GitHub Actions"
+          git push --force "https://x-access-token:${ACCESS_TOKEN}@github.com/${TARGET_REPO}.git" "$TARGET_BRANCH:$TARGET_BRANCH"
